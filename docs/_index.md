@@ -1,6 +1,6 @@
 ---
 title: v1
-slogan: {{description_quoted}}
-githubUrl: https://github.com/{{owner}}/{{repository}}
+slogan: "Monitor scheduled tasks in Laravel Go"
+githubUrl: https://github.com/spatie/laravel-schedule-monitor-go
 branch: main
 ---
