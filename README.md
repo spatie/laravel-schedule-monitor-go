@@ -1,14 +1,16 @@
-# {{description}}
+# Monitor scheduled tasks in Laravel Go
 
-[![Latest version](https://img.shields.io/github/v/release/{{owner}}/{{repository}}?style=flat-square)](https://github.com/{{owner}}/{{repository}}/releases)
-[![Tests](https://img.shields.io/github/actions/workflow/status/{{owner}}/{{repository}}/ci.yml?branch=main&style=flat-square)](https://github.com/{{owner}}/{{repository}}/actions/workflows/ci.yml)
-[![Go Reference](https://pkg.go.dev/badge/github.com/{{owner}}/{{repository}}.svg)](https://pkg.go.dev/github.com/{{owner}}/{{repository}})
+[![Latest version](https://img.shields.io/github/v/release/spatie/laravel-schedule-monitor-go?style=flat-square)](https://github.com/spatie/laravel-schedule-monitor-go/releases)
+[![Tests](https://img.shields.io/github/actions/workflow/status/spatie/laravel-schedule-monitor-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/laravel-schedule-monitor-go/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/spatie/laravel-schedule-monitor-go.svg)](https://pkg.go.dev/github.com/spatie/laravel-schedule-monitor-go)
 
-{{description}}
+This package will monitor your Laravel Go schedule. It writes an entry to a log table each time a scheduled task starts, finishes, fails or is skipped. Using the `list` command you can check when scheduled tasks have been executed.
+
+This package can also sync your schedule with [Oh Dear](https://ohdear.app). Oh Dear can send you a notification whenever a scheduled task doesn't run on time or fails.
 
 ## Support us
 
-[<img src="https://spatie.be/github-ad-image/{{repository}}.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/{{repository}})
+[<img src="https://spatie.be/github-ad-image/laravel-schedule-monitor-go.jpg" alt="Support Spatie's open source work" width="419px" />](https://spatie.be/github-ad-click/laravel-schedule-monitor-go)
 
 We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
 
@@ -16,40 +18,84 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Go 1.27 or newer. After the first release:
+Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/{{owner}}/{{repository}}@v0.1.0
+go get github.com/spatie/laravel-schedule-monitor-go@v0.1.0
 ```
-
-During development, use `go work init . ../{{repository}}` from a neighboring application instead of committing a local `replace` directive.
 
 Install the package explicitly in `bootstrap/app.go`:
 
 ```go
 import (
-    "github.com/{{owner}}/{{repository}}"
+    "github.com/spatie/laravel-schedule-monitor-go"
     laravel "go.laravel.com"
 )
 
 func Options() laravel.Options {
     return laravel.Options{
-        Packages: []laravel.Package{ {{package_name}}.New() },
+        Packages: []laravel.Package{ schedulemonitor.New() },
     }
 }
 ```
 
-This package requires Laravel Go `go.laravel.com v0.1.0`.
+### Preparing the database
+
+Register a database driver in your application, set `DATABASE_URL`, then run the package's registered migrations:
+
+```sh
+go run . migrate
+go run . schedule-monitor:sync
+```
+
+Run `schedule-monitor:sync` every time you deploy your application. It removes obsolete tasks and their history. When Oh Dear is configured, it also replaces the monitor's remote cron checks. Use `--keep-old` to retain old tasks and only create missing remote checks.
 
 ## Usage
 
-```go
-message := {{package_name}}.From(r).Message
+```sh
+go run . schedule-monitor:list
 ```
 
-`r` is the handler's `*web.Request`. From a job or listener, pass its `context.Context` instead. The service defaults to `Hello from Spatie!`. Set `{{env_prefix}}_MESSAGE` or pass a callback to `New(func(cfg *{{package_name}}.Config) { cfg.Message = "Custom message" })`. Explicit callbacks run after environment defaults. Set `cfg.Service` to supply a service instance instead of creating one from `cfg.Message`.
+Every named task in your native schedule is monitored automatically after sync:
 
-See the [documentation](https://spatie.be/docs/{{repository}}/v1/introduction).
+```go
+func Schedule(ctx context.Context, s *schedule.Schedule) {
+    s.Command("reports:generate").Name("daily-report").Daily()
+    s.Call("cleanup", Cleanup).Hourly()
+}
+```
+
+Customize the grace time, exclude tasks or store output through package configuration:
+
+```go
+schedulemonitor.New(func(cfg *schedulemonitor.Config) {
+    grace := 10 * time.Minute
+    cfg.Tasks["daily-report"] = schedulemonitor.TaskOptions{
+        Grace: &grace,
+        StoreOutput: true,
+    }
+    cfg.Tasks["local-maintenance"] = schedulemonitor.TaskOptions{LocalOnly: true}
+    cfg.Tasks["unmonitored"] = schedulemonitor.TaskOptions{Ignore: true}
+})
+```
+
+For output capture, also configure the native task's `SendOutputTo` or `AppendOutputTo`. Runtime is measured in seconds and memory is the Go process's current heap allocation, not a per-task peak.
+
+Set `OH_DEAR_API_TOKEN` and `OH_DEAR_MONITOR_ID`, then run `schedule-monitor:verify` followed by `schedule-monitor:sync` to enable Oh Dear. Pings use native queued jobs. Configure a dedicated queue with `OH_DEAR_QUEUE` and run its worker.
+
+Models and ping jobs are replaceable through `Config.Store` and `Config.PingJob`. The selected job type is registered for workers. See [customization](docs/customization.md) for an example.
+
+### Unsupported methods and differences from PHP
+
+- Laravel Go v0.1.0 schedules in UTC. This port does not add local-time scheduling or DST conversion.
+- Sub-minute tasks are rejected at sync. Ignored tasks may use sub-minute frequencies.
+- `Between`, `UnlessBetween`, `When` and `Skip` generate skip history, but their dynamic predicates do not change expected completion deadlines.
+- Scheduled jobs measure queue dispatch, not eventual worker completion. Commands run concurrently unless marked `Blocking`, with no detached background-finish event.
+- The native public API does not expose task kind. History groups functions and jobs as `callback`, and commands, programs and shell tasks as `command`.
+- Failed tasks produce one terminal failure log. A failure stays failed until success, and resync never resets a missed deadline.
+- Horizon silencing and PHP multitenancy configuration do not apply to Laravel Go.
+
+See the [documentation](https://spatie.be/docs/laravel-schedule-monitor-go/v1/introduction).
 
 ## Testing
 
@@ -72,7 +118,7 @@ Please review [our security policy](SECURITY.md) on how to report security vulne
 ## Credits
 
 - [Freek Van der Herten](https://github.com/freekmurze)
-- [All Contributors](https://github.com/{{owner}}/{{repository}}/graphs/contributors)
+- [All Contributors](https://github.com/spatie/laravel-schedule-monitor-go/graphs/contributors)
 
 ## License
 
