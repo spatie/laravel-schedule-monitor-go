@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/event"
 	"go.laravel.com/laraveltest"
+	"go.laravel.com/model"
 	"go.laravel.com/queue"
 	"go.laravel.com/queuetest"
 	"go.laravel.com/routing"
@@ -115,6 +116,28 @@ func TestMissedCompletionBoundaryAndResync(t *testing.T) {
 	must(t, sm.From(c.Context()).Sync(c.Context(), false))
 	if got := status(t, c); got.Health != "late" || !got.NextDue.Equal(epoch) {
 		t.Fatalf("resync reset missed deadline: %+v", got)
+	}
+}
+
+func TestTaskAndLogModelsLoadTheirRelationships(t *testing.T) {
+	c := newApp(t, sm.New(), hourly)
+	must(t, sm.From(c.Context()).Sync(c.Context(), false))
+	store := sm.DatabaseStore{}
+	_, err := store.Record(c.Context(), "cleanup", sm.Finished, map[string]any{"exit_code": 0}, false, epoch)
+	must(t, err)
+	must(t, store.Sync(c.Context(), []sm.Definition{{Name: "other", CronExpression: "* * * * *", Timezone: "UTC"}}, nil, true, epoch))
+	_, err = store.Record(c.Context(), "other", sm.Failed, nil, false, epoch)
+	must(t, err)
+	task, err := model.Query[sm.Task]().WhereEq("name", "cleanup").First(c.Context())
+	must(t, err)
+	must(t, model.Load(c.Context(), &task, "log_items"))
+	if len(task.LogItems) != 1 || task.LogItems[0].Type != sm.Finished {
+		t.Fatalf("task history = %+v", task.LogItems)
+	}
+	log := task.LogItems[0]
+	must(t, model.Load(c.Context(), &log, "task"))
+	if log.Task == nil || log.Task.ID != task.ID || log.Task.Name != "cleanup" {
+		t.Fatalf("log task = %+v", log.Task)
 	}
 }
 

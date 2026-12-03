@@ -2,8 +2,9 @@ package schedulemonitor
 
 import (
 	"context"
-	"go.laravel.com/db"
 	"time"
+
+	"go.laravel.com/db"
 )
 
 const (
@@ -30,6 +31,7 @@ type Task struct {
 	LastPingedAt         *time.Time `json:"last_pinged_at"`
 	RegisteredOnOhDearAt *time.Time `json:"registered_on_oh_dear_at"`
 	CreatedAt            time.Time  `json:"created_at"`
+	LogItems             []LogItem  `json:"log_items,omitzero" model:"has_many,foreign_key=monitored_scheduled_task_id"`
 }
 
 func (Task) TableName() string { return "monitored_scheduled_tasks" }
@@ -42,6 +44,7 @@ type LogItem struct {
 	Meta                     db.JSON[map[string]any] `json:"meta"`
 	Pending                  bool                    `json:"pending"`
 	CreatedAt                time.Time               `json:"created_at"`
+	Task                     *Task                   `json:"task,omitzero" model:"belongs_to,foreign_key=monitored_scheduled_task_id"`
 }
 
 func (LogItem) TableName() string { return "monitored_scheduled_task_log_items" }

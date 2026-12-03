@@ -21,7 +21,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-schedule-monitor-go@v0.1.0
+go get github.com/spatie/laravel-schedule-monitor-go@v0.1.1
 ```
 
 Install the package explicitly in `bootstrap/app.go`:
@@ -84,6 +84,8 @@ For output capture, also configure the native task's `SendOutputTo` or `AppendOu
 Set `OH_DEAR_API_TOKEN` and `OH_DEAR_MONITOR_ID`, then run `schedule-monitor:verify` followed by `schedule-monitor:sync` to enable Oh Dear. Pings use native queued jobs. Configure a dedicated queue with `OH_DEAR_QUEUE` and run its worker.
 
 Models and ping jobs are replaceable through `Config.Store` and `Config.PingJob`. The selected job type is registered for workers. See [customization](docs/customization.md) for an example.
+
+The default `Task.LogItems` and `LogItem.Task` relationships support Laravel's `model.Load`. Existing store operations and custom table configuration remain unchanged.
 
 ### Unsupported methods and differences from PHP
 

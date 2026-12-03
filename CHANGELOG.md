@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.1
+
+- Declare `Task.LogItems` and `LogItem.Task` relationships for Laravel's `model.Load` API.
+- Document default-model queries and the distinction from custom store tables.
+
 ## v0.1.0
 
 - Monitor native Laravel Go scheduled tasks with persistent start, finish, failure and skip history.

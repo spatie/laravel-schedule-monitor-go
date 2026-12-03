@@ -5,6 +5,20 @@ weight: 5
 
 ## Models
 
+The default `Task` and `LogItem` are plain Laravel models with declared relationships. Use Laravel's model API to load them:
+
+```go
+tasks, err := model.Query[schedulemonitor.Task]().OrderBy("id").Get(ctx)
+if err != nil {
+    return err
+}
+if err := model.Load(ctx, &tasks, "log_items"); err != nil {
+    return err
+}
+```
+
+Import `go.laravel.com/model`. Load the inverse relationship with `model.Load(ctx, &log, "task")`. These model relationships use the default table names. For custom tables, keep using your configured store or declare relationships on your own models.
+
 PHP lets you replace the monitored task and log models. In Go, `Config.Store` owns those operations. Every command, scheduler listener, status query and queued job uses that store, including ping lookup and acknowledgement.
 
 Implement `Store` with your own models, table names, connections and hooks. `DatabaseStore` is exported so you can retain operations that do not need changing. Set `cfg.Migrations = false` when using your own schema and register migrations through the native registrar.
