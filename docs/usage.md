@@ -15,8 +15,13 @@ The list shows the last start, successful finish, failure and skip. It warns abo
 Each event creates a log item with metrics in its `meta` JSON column. Read history through the configured store:
 
 ```go
-items, err := schedulemonitor.From(ctx).Logs(ctx, "daily-report")
-statuses, err := schedulemonitor.From(ctx).Statuses(ctx)
+func taskLogs(ctx context.Context) ([]schedulemonitor.LogItem, error) {
+    return schedulemonitor.From(ctx).Logs(ctx, "daily-report")
+}
+
+func taskStatuses(ctx context.Context) ([]schedulemonitor.Status, error) {
+    return schedulemonitor.From(ctx).Statuses(ctx)
+}
 ```
 
 Pass the handler request, job, command or listener context so database connections, time travel and fakes apply. History is newest first. A task absent from the last sync has no history until it is synced. Tasks excluded by `Environments` are not synced outside their environment.

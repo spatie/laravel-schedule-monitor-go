@@ -8,12 +8,15 @@ weight: 5
 The default `Task` and `LogItem` are plain Laravel models with declared relationships. Use Laravel's model API to load them:
 
 ```go
-tasks, err := model.Query[schedulemonitor.Task]().OrderBy("id").Get(ctx)
-if err != nil {
-    return err
-}
-if err := model.Load(ctx, &tasks, "log_items"); err != nil {
-    return err
+func tasksWithLogs(ctx context.Context) ([]schedulemonitor.Task, error) {
+    tasks, err := model.Query[schedulemonitor.Task]().OrderBy("id").Get(ctx)
+    if err != nil {
+        return nil, err
+    }
+    if err := model.Load(ctx, &tasks, "log_items"); err != nil {
+        return nil, err
+    }
+    return tasks, nil
 }
 ```
 
