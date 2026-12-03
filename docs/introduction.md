@@ -9,4 +9,4 @@ This package can also sync your schedule with [Oh Dear](https://ohdear.app). Oh 
 
 Start with [installation and setup](installation-and-setup.md), then read [usage](usage.md).
 
-The PHP package documents these topics in its README and keeps screenshots in `docs/`. These pages follow the README's installation and usage sections, adapted to Laravel Go. The Rust port supplied additional lessons about failure events, durable delivery and completion deadlines. See [monitoring](monitoring.md) for those contracts and the framework differences.
+You can view task history in your database and use Oh Dear to get notified when a task doesn't finish in time.

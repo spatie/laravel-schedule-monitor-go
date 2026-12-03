@@ -10,21 +10,21 @@ go run . schedule-monitor:sync
 go run . schedule-monitor:list
 ```
 
-The list shows the last start, successful finish, failure and skip. It warns about duplicate names and tasks that need syncing. Duplicate names share one monitor, with the first definition used at sync. Give distinct names to tasks with different schedules.
+The list shows when each task last started, finished, failed or was skipped. Give each task a unique name.
 
 Each event creates a log item with metrics in its `meta` JSON column. Read history through the configured store:
 
 ```go
 func taskLogs(ctx context.Context) ([]schedulemonitor.LogItem, error) {
-    return schedulemonitor.From(ctx).Logs(ctx, "daily-report")
+	return schedulemonitor.From(ctx).Logs(ctx, "daily-report")
 }
 
 func taskStatuses(ctx context.Context) ([]schedulemonitor.Status, error) {
-    return schedulemonitor.From(ctx).Statuses(ctx)
+	return schedulemonitor.From(ctx).Statuses(ctx)
 }
 ```
 
-Pass the handler request, job, command or listener context so database connections, time travel and fakes apply. History is newest first. A task absent from the last sync has no history until it is synced. Tasks excluded by `Environments` are not synced outside their environment.
+Pass the request, job or command context. History is newest first. For model queries and relationships, see [customization](customization.md).
 
 ## Naming tasks
 
@@ -32,8 +32,8 @@ Schedule monitor uses the native task's final name. Commands use their command l
 
 ```go
 func Schedule(ctx context.Context, s *schedule.Schedule) {
-    s.Command("reports:generate").Name("daily-report").Daily()
-    s.Call("addition", func(context.Context) error { return nil }).Hourly()
+	s.Command("reports:generate").Name("daily-report").Daily()
+	s.Call("addition", func(context.Context) error { return nil }).Hourly()
 }
 ```
 
@@ -44,33 +44,41 @@ When you change a name, the next destructive sync removes the old monitor and it
 The list marks a task late when its first expected successful completion plus grace is in the past. Grace is the time a task normally needs to finish. By default each task gets five minutes.
 
 ```go
-schedulemonitor.New(func(cfg *schedulemonitor.Config) {
-    grace := 10 * time.Minute
-    cfg.Tasks["daily-report"] = schedulemonitor.TaskOptions{Grace: &grace}
-})
+func configureGrace(cfg *schedulemonitor.Config) {
+	grace := 10 * time.Minute
+	cfg.Tasks["daily-report"] = schedulemonitor.TaskOptions{Grace: &grace}
+}
 ```
 
-A pointer to zero grants no grace. A nil pointer uses `cfg.Grace`. Sync after changing grace. See [completion deadlines](monitoring.md).
+A pointer to zero grants no grace. A nil pointer uses `cfg.Grace`. Pass this function to `schedulemonitor.New` and sync after changing grace.
 
 ## Ignoring scheduled tasks
 
+You can avoid monitoring a scheduled task by setting `Ignore` in the configuration callback.
+
 ```go
-cfg.Tasks["local-maintenance"] = schedulemonitor.TaskOptions{Ignore: true}
+func configureIgnoredTasks(cfg *schedulemonitor.Config) {
+	cfg.Tasks["local-maintenance"] = schedulemonitor.TaskOptions{Ignore: true}
+}
 ```
 
 Ignored tasks are not synced or logged. A destructive sync removes an old monitor if the task is now ignored.
 
 ## Storing output in the database
 
+You can store command output by setting `StoreOutput` in the configuration callback.
+
 ```go
-cfg.Tasks["daily-report"] = schedulemonitor.TaskOptions{StoreOutput: true}
+func configureOutput(cfg *schedulemonitor.Config) {
+	cfg.Tasks["daily-report"] = schedulemonitor.TaskOptions{StoreOutput: true}
+}
 ```
 
-Also configure the native task with `SendOutputTo("storage/logs/report.log")` or `AppendOutputTo`. The directory must exist. Non-empty file contents become `meta.output` on terminal logs. Read errors return a listener error without losing the terminal event log. Functions and jobs have no output file. Output is never sent to Oh Dear.
+Also configure the native task with `SendOutputTo("storage/logs/report.log")` or `AppendOutputTo`. The directory must exist. Output is stored in the `output` key of the log's `meta` column. It is not sent to Oh Dear.
 
 ## Multitenancy
 
-PHP's `not_tenant_aware_jobs` configuration does not apply to Laravel Go. If your application adds tenant-aware queue middleware, make the ping job and configured store use the intended central database connection. A custom store must apply its scope consistently to sync, event writes and worker reads.
+If your application adds tenant-aware queue middleware, make sure the ping job and store use the central database connection. PHP's `not_tenant_aware_jobs` setting does not apply to Laravel Go.
 
 ## Getting notified when a scheduled task doesn't finish in time
 
@@ -89,16 +97,20 @@ Pings run through native queued jobs. Use a dedicated queue to avoid false posit
 go run . queue:work --queue=monitoring
 ```
 
-The database queue requires the application's `queue.CreateTables` migration. Sync queues send pings inline. Successful pings update `LastPingedAt`. Skipped tasks never send pings. Starting pings are optional. Finished pings contain runtime, exit code and memory, excluding runtime when starting pings are enabled. Failed pings contain the failure message.
+For a database queue, add Laravel's `queue.CreateTables` migration. Sync queues send pings inline. Oh Dear uses the task's configured grace time to decide when a task is late.
 
 ## Disabling Oh Dear for individual tasks
 
+To monitor a task locally but not at Oh Dear, set `LocalOnly` in the configuration callback.
+
 ```go
-cfg.Tasks["local-maintenance"] = schedulemonitor.TaskOptions{LocalOnly: true}
+func configureLocalTasks(cfg *schedulemonitor.Config) {
+	cfg.Tasks["local-maintenance"] = schedulemonitor.TaskOptions{LocalOnly: true}
+}
 ```
 
-This keeps local monitoring and clears the old ping URL and pending pings on sync. It excludes the task from remote registration. A `--keep-old` sync does not delete its already existing remote check. Remove that check manually or perform a destructive sync.
+Sync after changing this setting. A `--keep-old` sync does not delete an existing remote check. Remove that check manually or run a full sync.
 
 ## Customizing the Oh Dear ping job
 
-Use `Config.PingJob` to return an application-owned native job. See [customization](customization.md) for the factory, worker and model contracts.
+By default, the package dispatches `schedulemonitor.PingOhDearJob` to send pings. Use `Config.PingJob` to replace it with your own job. See [customization](customization.md) for an example.

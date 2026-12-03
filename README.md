@@ -28,14 +28,14 @@ Install the package explicitly in `bootstrap/app.go`:
 
 ```go
 import (
-    "github.com/spatie/laravel-schedule-monitor-go"
-    laravel "go.laravel.com"
+	"github.com/spatie/laravel-schedule-monitor-go"
+	laravel "go.laravel.com"
 )
 
 func Options() laravel.Options {
-    return laravel.Options{
-        Packages: []laravel.Package{ schedulemonitor.New() },
-    }
+	return laravel.Options{
+		Packages: []laravel.Package{schedulemonitor.New()},
+	}
 }
 ```
 
@@ -60,42 +60,38 @@ Every named task in your native schedule is monitored automatically after sync:
 
 ```go
 func Schedule(ctx context.Context, s *schedule.Schedule) {
-    s.Command("reports:generate").Name("daily-report").Daily()
-    s.Call("cleanup", Cleanup).Hourly()
+	s.Command("reports:generate").Name("daily-report").Daily()
+	s.Call("addition", func(context.Context) error { return nil }).Hourly()
 }
 ```
 
 Customize the grace time, exclude tasks or store output through package configuration:
 
 ```go
-schedulemonitor.New(func(cfg *schedulemonitor.Config) {
-    grace := 10 * time.Minute
-    cfg.Tasks["daily-report"] = schedulemonitor.TaskOptions{
-        Grace: &grace,
-        StoreOutput: true,
-    }
-    cfg.Tasks["local-maintenance"] = schedulemonitor.TaskOptions{LocalOnly: true}
-    cfg.Tasks["unmonitored"] = schedulemonitor.TaskOptions{Ignore: true}
-})
+func configure(cfg *schedulemonitor.Config) {
+	grace := 10 * time.Minute
+	cfg.Tasks["daily-report"] = schedulemonitor.TaskOptions{
+		Grace:       &grace,
+		StoreOutput: true,
+	}
+	cfg.Tasks["local-maintenance"] = schedulemonitor.TaskOptions{LocalOnly: true}
+	cfg.Tasks["unmonitored"] = schedulemonitor.TaskOptions{Ignore: true}
+}
 ```
 
-For output capture, also configure the native task's `SendOutputTo` or `AppendOutputTo`. Runtime is measured in seconds and memory is the Go process's current heap allocation, not a per-task peak.
+Pass this function to `schedulemonitor.New`. For output capture, also configure the native task's `SendOutputTo` or `AppendOutputTo`.
 
 Set `OH_DEAR_API_TOKEN` and `OH_DEAR_MONITOR_ID`, then run `schedule-monitor:verify` followed by `schedule-monitor:sync` to enable Oh Dear. Pings use native queued jobs. Configure a dedicated queue with `OH_DEAR_QUEUE` and run its worker.
 
 Models and ping jobs are replaceable through `Config.Store` and `Config.PingJob`. The selected job type is registered for workers. See [customization](docs/customization.md) for an example.
 
-The default `Task.LogItems` and `LogItem.Task` relationships support Laravel's `model.Load`. Existing store operations and custom table configuration remain unchanged.
+You can query `Task` and `LogItem` using Laravel's model API and load their relationships with `model.Load`.
 
 ### Unsupported methods and differences from PHP
 
-- Laravel Go v0.1.0 schedules in UTC. This port does not add local-time scheduling or DST conversion.
-- Sub-minute tasks are rejected at sync. Ignored tasks may use sub-minute frequencies.
-- `Between`, `UnlessBetween`, `When` and `Skip` generate skip history, but their dynamic predicates do not change expected completion deadlines.
-- Scheduled jobs measure queue dispatch, not eventual worker completion. Commands run concurrently unless marked `Blocking`, with no detached background-finish event.
-- The native public API does not expose task kind. History groups functions and jobs as `callback`, and commands, programs and shell tasks as `command`.
-- Failed tasks produce one terminal failure log. A failure stays failed until success, and resync never resets a missed deadline.
-- Horizon silencing and PHP multitenancy configuration do not apply to Laravel Go.
+The monitor cannot derive completion deadlines for tasks using `Between`, `UnlessBetween`, `When` or `Skip`. Their conditions can cause late status and Oh Dear alerts.
+
+Laravel Go schedules run in UTC. Sub-minute tasks cannot be monitored. Scheduled jobs measure queue dispatch, not eventual worker completion. See [monitoring](docs/monitoring.md) for details.
 
 See the [documentation](https://spatie.be/docs/laravel-schedule-monitor-go/v1/introduction).
 

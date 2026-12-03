@@ -13,14 +13,14 @@ Install the package explicitly. Installing the Go module alone does not activate
 
 ```go
 import (
-    laravel "go.laravel.com"
-    "github.com/spatie/laravel-schedule-monitor-go"
+	"github.com/spatie/laravel-schedule-monitor-go"
+	laravel "go.laravel.com"
 )
 
 func Options() laravel.Options {
-    return laravel.Options{
-        Packages: []laravel.Package{schedulemonitor.New()},
-    }
+	return laravel.Options{
+		Packages: []laravel.Package{schedulemonitor.New()},
+	}
 }
 ```
 
@@ -32,22 +32,22 @@ Register your application's database driver and set `DATABASE_URL`. Package regi
 go run . migrate
 ```
 
-Migrations are forward-only. For custom models or tables, set `cfg.Migrations = false` and register your own migrations. The schema is native to this Go port and is not an in-place upgrade of PHP or Rust tables.
+For custom models or tables, set `cfg.Migrations = false` and register your own migrations. Use separate tables from an existing PHP installation.
 
 ## Publishing the config file
 
 There is no file to publish in a compiled Go application. Pass callbacks to `New` to change typed settings after environment defaults:
 
 ```go
-schedulemonitor.New(func(cfg *schedulemonitor.Config) {
-    cfg.RetentionDays = 14
-    cfg.DateFormat = "2006-01-02 15:04:05"
-    cfg.Grace = 5 * time.Minute
-    cfg.OhDear.Queue = "monitoring"
-})
+func configure(cfg *schedulemonitor.Config) {
+	cfg.RetentionDays = 14
+	cfg.DateFormat = "2006-01-02 15:04:05"
+	cfg.Grace = 5 * time.Minute
+	cfg.OhDear.Queue = "monitoring"
+}
 ```
 
-`time` is the standard library package. Defaults keep logs for 30 days, grant five minutes of grace, retry each ping up to three HTTP attempts with ten seconds between attempts, and expire pending pings after ten minutes. Grace is stored in whole seconds and rounded up to whole minutes for Oh Dear.
+Pass this function to `schedulemonitor.New`. By default, logs are kept for 30 days and tasks get five minutes of grace.
 
 | Variable | Default |
 | --- | --- |
@@ -60,19 +60,25 @@ schedulemonitor.New(func(cfg *schedulemonitor.Config) {
 | `OH_DEAR_PING_ENDPOINT_URL` | Use each check's returned ping URL |
 | `OH_DEAR_DEBUG_LOGGING` | `false` |
 
-Invalid typed environment values stop application startup. Application callbacks override valid environment values. Each application receives its own monitor and schedule. Injected stores must support the concurrency your application uses.
+Your configuration callback can override these environment settings.
 
 ## Debugging failed pings
 
-Enable `OH_DEAR_DEBUG_LOGGING=true` to log failed delivery duration, response status and log ID through `slog`. Unlike the PHP cURL diagnostic mode, logs deliberately omit URLs, authorization headers and response bodies. `OhDearPingFailed` events expose the persisted log, duration and status. Protect stored output and failure messages with application access controls.
+If you're experiencing timeouts or connection issues when pinging Oh Dear, enable debug logging:
+
+```env
+OH_DEAR_DEBUG_LOGGING=true
+```
+
+Each failed ping logs its duration, response status and log ID through `slog`. URLs, authorization headers and response bodies are not logged.
 
 ## Cleaning the database
 
-The schedule monitor logs every start, finish, failure and skip. After a while the log table might become big. Run `schedule-monitor:prune` to delete logs at or before the retention cutoff. Pending delivery logs are retained until delivered or processed as expired. Pruning leaves task health timestamps intact.
+The schedule monitor logs every start, finish, failure and skip. After a while the log table might become big. Schedule `schedule-monitor:prune` to delete logs older than `RetentionDays`. Logs with pending pings are kept until delivered or expired.
 
 ```go
 func Schedule(ctx context.Context, s *schedule.Schedule) {
-    s.Command("schedule-monitor:prune").Daily()
+	s.Command("schedule-monitor:prune").Daily()
 }
 ```
 
@@ -90,4 +96,4 @@ This command syncs your schedule with the database and optionally Oh Dear. We hi
 
 **Running sync without `--keep-old` removes obsolete local tasks and their logs. With Oh Dear configured, it replaces the selected monitor's cron checks, including checks outside this application.**
 
-Use `--keep-old` for non-destructive syncs. This only pushes checks without a local registration timestamp and does not update existing remote definitions or remove remote checks. A remote write followed by a local storage failure may need manual reconciliation. Remote registration writes are not automatically retried.
+If you want to monitor cron tasks outside this application too, use `--keep-old` for non-destructive syncs. This only pushes new checks to Oh Dear. It does not update existing remote definitions or remove remote checks.
