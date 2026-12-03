@@ -6,7 +6,7 @@ weight: 2
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.1.0`.
 
 ```sh
-go get github.com/spatie/laravel-schedule-monitor-go@v0.1.0
+go get github.com/spatie/laravel-schedule-monitor-go@v0.1.1
 ```
 
 Install the package explicitly. Installing the Go module alone does not activate it:
