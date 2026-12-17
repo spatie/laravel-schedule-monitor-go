@@ -27,7 +27,8 @@ var All = []db.Migration{
 	{Name: "2026_12_02_230001_create_monitored_scheduled_task_log_items", Run: func(ctx context.Context) error {
 		return schema.Create(ctx, "monitored_scheduled_task_log_items", func(t *schema.Blueprint) {
 			t.ID()
-			t.ForeignID("monitored_scheduled_task_id").Constrained().CascadeOnDelete()
+			// MySQL and MariaDB allow 64 characters, fewer than the conventional name, so this uses the PHP package's name.
+			t.ForeignID("monitored_scheduled_task_id").Constrained().Name("fk_scheduled_task_id").CascadeOnDelete()
 			t.String("type")
 			t.JSON("meta")
 			t.Boolean("pending").Default(false)
