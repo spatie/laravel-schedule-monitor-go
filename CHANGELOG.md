@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.3
+
+- Fix MySQL and MariaDB installation failures caused by an overlong foreign key name, thanks to @datlechin in [#3](https://github.com/spatie/laravel-schedule-monitor-go/pull/3).
+- Keep the shortened constraint name table-prefixed to avoid collisions with other tables.
+- Document recovery from a partly created log table after a failed installation.
+
 ## v0.1.1
 
 - Declare `Task.LogItems` and `LogItem.Task` relationships for Laravel's `model.Load` API.

@@ -27,7 +27,8 @@ var All = []db.Migration{
 	{Name: "2026_12_02_230001_create_monitored_scheduled_task_log_items", Run: func(ctx context.Context) error {
 		return schema.Create(ctx, "monitored_scheduled_task_log_items", func(t *schema.Blueprint) {
 			t.ID()
-			t.ForeignID("monitored_scheduled_task_id").Constrained().CascadeOnDelete()
+			// Stay within MySQL's 64-character limit and namespace the constraint by table.
+			t.ForeignID("monitored_scheduled_task_id").Constrained().Name("monitored_scheduled_task_log_items_task_id_foreign").CascadeOnDelete()
 			t.String("type")
 			t.JSON("meta")
 			t.Boolean("pending").Default(false)

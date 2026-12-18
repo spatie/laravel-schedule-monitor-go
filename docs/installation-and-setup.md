@@ -6,7 +6,7 @@ weight: 2
 Requires Go 1.27 or newer and Laravel Go `go.laravel.com v0.4.0`.
 
 ```sh
-go get github.com/spatie/laravel-schedule-monitor-go@v0.1.2
+go get github.com/spatie/laravel-schedule-monitor-go@v0.1.3
 ```
 
 Install the package explicitly. Installing the Go module alone does not activate it:
@@ -33,6 +33,10 @@ go run . migrate
 ```
 
 For custom models or tables, set `cfg.Migrations = false` and register your own migrations. Use separate tables from an existing PHP installation.
+
+### Recovering from a failed MySQL or MariaDB installation
+
+Before v0.1.3, the log table's generated foreign key name exceeded MySQL and MariaDB's 64-character limit. A failed migration may leave `monitored_scheduled_task_log_items` partly created because these databases commit schema changes immediately. After upgrading, check that table and back up any data before dropping it, then run `go run . migrate` again. Keep `monitored_scheduled_tasks` and its migration record. Installations whose migrations already succeeded need no schema changes.
 
 ## Publishing the config file
 

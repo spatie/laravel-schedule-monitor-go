@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,6 +139,16 @@ func TestTaskAndLogModelsLoadTheirRelationships(t *testing.T) {
 	must(t, model.Load(c.Context(), &log, "task"))
 	if log.Task == nil || log.Task.ID != task.ID || log.Task.Name != "cleanup" {
 		t.Fatalf("log task = %+v", log.Task)
+	}
+}
+
+func TestLogItemsForeignKeyNameFitsMySQL(t *testing.T) {
+	c := newApp(t, sm.New(), hourly)
+	// SQLite reports no foreign key names, but its table definition keeps them.
+	table, err := db.SelectOne[string](c.Context(), "select sql from sqlite_master where type = 'table' and name = 'monitored_scheduled_task_log_items'")
+	must(t, err)
+	if !strings.Contains(table, `"monitored_scheduled_task_log_items_task_id_foreign"`) {
+		t.Fatalf("log items table = %s", table)
 	}
 }
 
