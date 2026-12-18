@@ -147,7 +147,7 @@ func TestLogItemsForeignKeyNameFitsMySQL(t *testing.T) {
 	// SQLite reports no foreign key names, but its table definition keeps them.
 	table, err := db.SelectOne[string](c.Context(), "select sql from sqlite_master where type = 'table' and name = 'monitored_scheduled_task_log_items'")
 	must(t, err)
-	if !strings.Contains(table, `"fk_scheduled_task_id"`) {
+	if !strings.Contains(table, `"monitored_scheduled_task_log_items_task_id_foreign"`) {
 		t.Fatalf("log items table = %s", table)
 	}
 }
